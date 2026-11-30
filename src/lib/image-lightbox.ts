@@ -1,134 +1,251 @@
 /**
- * Image lightbox navigation for posts with multiple images.
- * Adds prev/next arrows, keyboard navigation, and touch swipe support
- * on top of the existing per-image popover modals.
+ * Immersive gallery viewer for Telegram multi-image groups.
+ * Single-image popovers and video previews remain unchanged.
  */
-
 export function initImageLightbox(): void {
-  for (const container of document.querySelectorAll<HTMLElement>('.image-list-container')) {
-    initContainer(container)
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.image-list-container'))
+    .map(container => ({
+      cards: Array.from(container.querySelectorAll<HTMLButtonElement>('.image-preview-button')),
+      images: Array.from(container.querySelectorAll<HTMLImageElement>('.modal-img')),
+    }))
+    .filter(group => group.cards.length > 1 && group.cards.length === group.images.length)
+  if (!groups.length) return
+
+  const dialog = document.createElement('dialog')
+  dialog.className = 'channel-photo-viewer'
+  dialog.setAttribute('aria-label', '照片查看器')
+  dialog.innerHTML = [
+    '<div class="channel-viewer-stage">',
+    '<div class="channel-cube-scene"></div>',
+    '<button class="channel-viewer-close" type="button" aria-label="关闭">×</button>',
+    '<div class="channel-viewer-progress"><span></span></div>',
+    '<div class="channel-viewer-counter" aria-live="polite"></div>',
+    '<button class="channel-viewer-more" type="button" aria-label="更多操作" aria-expanded="false">•••</button>',
+    '<div class="channel-viewer-menu" hidden><button type="button" data-action="save">保存图片</button><button type="button" data-action="share">分享</button></div>',
+    '<button class="channel-viewer-hit channel-viewer-hit-prev" type="button" aria-label="上一张"></button>',
+    '<button class="channel-viewer-hit channel-viewer-hit-next" type="button" aria-label="下一张"></button>',
+    '</div>',
+  ].join('')
+  document.body.appendChild(dialog)
+
+  const stage = dialog.querySelector<HTMLElement>('.channel-viewer-stage')!
+  const scene = dialog.querySelector<HTMLElement>('.channel-cube-scene')!
+  const progress = dialog.querySelector<HTMLElement>('.channel-viewer-progress span')!
+  const counter = dialog.querySelector<HTMLElement>('.channel-viewer-counter')!
+  const more = dialog.querySelector<HTMLButtonElement>('.channel-viewer-more')!
+  const menu = dialog.querySelector<HTMLElement>('.channel-viewer-menu')!
+  let photos: Array<{ src: string; alt: string }> = []
+  let current = 0
+  let radius = 180
+  let theta = 0
+  let direction = 0
+  let animating = false
+  let dragging = false
+  let decided = false
+  let gesture: 'turn' | 'close' | '' = ''
+  let startX = 0
+  let startY = 0
+  let deltaX = 0
+  let deltaY = 0
+  let timer = 0
+  let progressAnimation: Animation | undefined
+
+  const stopProgress = () => {
+    window.clearTimeout(timer)
+    progressAnimation?.cancel()
+    progressAnimation = undefined
   }
-}
+  const updateCounter = () => { counter.textContent = (current + 1) + ' / ' + photos.length }
 
-function initContainer(container: HTMLElement): void {
-  const modals = Array.from(container.querySelectorAll<HTMLElement>('.modal'))
-  if (modals.length <= 1)
-    return
-
-  let currentIndex = 0
-
-  for (const modal of modals) {
-    const img = modal.querySelector<HTMLImageElement>('.modal-img')
-    if (img) {
-      modal.dataset.lightboxOriginal = JSON.stringify({
-        src: img.src,
-        alt: img.alt,
-      })
-    }
+  const makeFace = (photo: { src: string; alt: string }) => {
+    const face = document.createElement('div')
+    face.className = 'channel-cube-face'
+    const blur = document.createElement('img')
+    blur.className = 'channel-face-blur'
+    blur.src = photo.src
+    blur.alt = ''
+    blur.setAttribute('aria-hidden', 'true')
+    const scrim = document.createElement('div')
+    scrim.className = 'channel-face-scrim'
+    const img = document.createElement('img')
+    img.className = 'channel-face-image'
+    img.src = photo.src
+    img.alt = photo.alt
+    img.draggable = false
+    const caption = document.createElement('div')
+    caption.className = 'channel-face-caption'
+    caption.textContent = photo.alt
+    face.append(blur, scrim, img, caption)
+    const detect = () => face.classList.toggle('is-portrait', img.naturalHeight > img.naturalWidth)
+    if (img.complete && img.naturalWidth) detect()
+    else img.addEventListener('load', detect, { once: true })
+    return face
   }
 
-  const restoreOriginal = (modal: HTMLElement) => {
-    const img = modal.querySelector<HTMLImageElement>('.modal-img')
-    const raw = modal.dataset.lightboxOriginal
-    if (img && raw) {
+  const render = () => {
+    radius = (stage.clientWidth || window.innerWidth) / 2
+    scene.replaceChildren()
+    const face = makeFace(photos[current])
+    face.style.transform = 'rotateY(0deg) translateZ(' + radius + 'px)'
+    scene.appendChild(face)
+    scene.style.transform = 'translateZ(' + (-radius) + 'px) rotateY(0deg)'
+    scene.style.opacity = '1'
+    theta = 0
+    updateCounter()
+    startProgress()
+  }
+
+  const buildTurn = (d: number) => {
+    stopProgress()
+    radius = (stage.clientWidth || window.innerWidth) / 2
+    direction = d
+    scene.replaceChildren()
+    const from = makeFace(photos[current])
+    from.style.transform = 'rotateY(0deg) translateZ(' + radius + 'px)'
+    const next = (current + d + photos.length) % photos.length
+    const to = makeFace(photos[next])
+    to.style.transform = 'rotateY(' + (d > 0 ? 90 : -90) + 'deg) translateZ(' + radius + 'px)'
+    scene.append(from, to)
+  }
+
+  const animateTo = (end: number, done: () => void) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return }
+    animating = true
+    const animation = scene.animate([
+      { transform: 'translateZ(' + (-radius) + 'px) rotateY(' + theta + 'deg)' },
+      { transform: 'translateZ(' + (-radius) + 'px) rotateY(' + end + 'deg)' },
+    ], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
+    animation.onfinish = () => { animation.cancel(); animating = false; done() }
+  }
+
+  const startProgress = () => {
+    stopProgress()
+    if (!dialog.open || animating || !menu.hidden === false) return
+    progress.style.transform = 'scaleX(0)'
+    progressAnimation = progress.animate(
+      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+      { duration: 7000, easing: 'linear', fill: 'forwards' },
+    )
+    timer = window.setTimeout(() => turn(1), 7000)
+  }
+
+  const turn = (d: number) => {
+    if (animating || photos.length < 2) return
+    buildTurn(d)
+    animateTo(d > 0 ? -90 : 90, () => {
+      current = (current + d + photos.length) % photos.length
+      render()
+    })
+  }
+
+  const close = () => {
+    if (!dialog.open) return
+    stopProgress()
+    menu.hidden = true
+    more.setAttribute('aria-expanded', 'false')
+    dialog.close()
+  }
+
+  groups.forEach(group => group.cards.forEach((card, index) => {
+    card.addEventListener('click', event => {
+      event.preventDefault()
+      event.stopPropagation()
+      photos = group.images.map(img => ({ src: img.currentSrc || img.src, alt: img.alt || '' }))
+      current = index
+      animating = false
+      menu.hidden = true
+      more.setAttribute('aria-expanded', 'false')
+      dialog.showModal()
+      requestAnimationFrame(render)
+    })
+  }))
+
+  dialog.querySelector('.channel-viewer-close')?.addEventListener('click', close)
+  dialog.addEventListener('click', event => { if (event.target === dialog) close() })
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close() })
+  dialog.querySelector('.channel-viewer-hit-prev')?.addEventListener('click', () => turn(-1))
+  dialog.querySelector('.channel-viewer-hit-next')?.addEventListener('click', () => turn(1))
+
+  more.addEventListener('click', event => {
+    event.stopPropagation()
+    menu.hidden = !menu.hidden
+    more.setAttribute('aria-expanded', String(!menu.hidden))
+    if (menu.hidden) startProgress()
+    else stopProgress()
+  })
+
+  menu.addEventListener('click', async event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]')
+    if (!button) return
+    const photo = photos[current]
+    menu.hidden = true
+    more.setAttribute('aria-expanded', 'false')
+    startProgress()
+    if (button.dataset.action === 'save') {
       try {
-        const data = JSON.parse(raw) as { src: string, alt: string }
-        img.src = data.src
-        img.alt = data.alt
-      }
-      catch {}
+        const response = await fetch(photo.src, { mode: 'cors' })
+        const url = URL.createObjectURL(await response.blob())
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = 'image-' + String(current + 1).padStart(2, '0') + '.jpg'
+        anchor.click()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      } catch { window.open(photo.src, '_blank', 'noopener') }
+    } else if (navigator.share) {
+      try { await navigator.share({ title: photo.alt || '图片', url: photo.src }) } catch {}
+    } else if (navigator.clipboard) {
+      try { await navigator.clipboard.writeText(photo.src) } catch {}
     }
-  }
+  })
 
-  const updateCounter = (modal: HTMLElement) => {
-    const el = modal.querySelector<HTMLElement>('.lightbox-counter')
-    if (el)
-      el.textContent = `${currentIndex + 1} / ${modals.length}`
-  }
+  document.addEventListener('keydown', event => {
+    if (!dialog.open || animating) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); turn(1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); turn(-1) }
+  })
 
-  const showImage = (targetIndex: number) => {
-    const currentModal = modals[currentIndex]
-    const targetModal = modals[targetIndex]
-
-    currentModal.hidePopover()
-    restoreOriginal(currentModal)
-
-    restoreOriginal(targetModal)
-    targetModal.showPopover()
-    currentIndex = targetIndex
-    updateCounter(targetModal)
-  }
-
-  const goNext = () => showImage((currentIndex + 1) % modals.length)
-  const goPrev = () => showImage((currentIndex - 1 + modals.length) % modals.length)
-
-  const handleKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault()
-      goPrev()
+  stage.addEventListener('pointerdown', event => {
+    if (!dialog.open || animating || (event.target as HTMLElement).closest('button')) return
+    dragging = true
+    decided = false
+    gesture = ''
+    deltaX = 0
+    deltaY = 0
+    startX = event.clientX
+    startY = event.clientY
+    stage.setPointerCapture(event.pointerId)
+  })
+  stage.addEventListener('pointermove', event => {
+    if (!dragging || animating) return
+    deltaX = event.clientX - startX
+    deltaY = event.clientY - startY
+    if (!decided) {
+      if (Math.abs(deltaY) > Math.abs(deltaX) && deltaY > 34) { gesture = 'close'; decided = true; stopProgress() }
+      else if (Math.abs(deltaX) > 8) { gesture = 'turn'; decided = true; buildTurn(deltaX < 0 ? 1 : -1) }
     }
-    else if (e.key === 'ArrowRight') {
-      e.preventDefault()
-      goNext()
+    if (gesture === 'turn') {
+      theta = deltaX / (stage.clientWidth || window.innerWidth) * 90
+      scene.style.transform = 'translateZ(' + (-radius) + 'px) rotateY(' + theta + 'deg)'
+    } else if (gesture === 'close') {
+      scene.style.opacity = String(Math.max(0.2, 1 - Math.max(0, deltaY) / 420))
     }
-  }
+  })
 
-  let touchStartX = 0
-  const handleTouchStart = (e: TouchEvent) => {
-    touchStartX = e.touches[0].clientX
-  }
-  const handleTouchEnd = (e: TouchEvent) => {
-    const diff = touchStartX - e.changedTouches[0].clientX
-    if (Math.abs(diff) > 50) {
-      diff > 0 ? goNext() : goPrev()
+  const endGesture = () => {
+    if (!dragging) return
+    dragging = false
+    if (gesture === 'turn') {
+      if (Math.abs(theta) > 18) {
+        const d = direction
+        animateTo(d > 0 ? -90 : 90, () => { current = (current + d + photos.length) % photos.length; render() })
+      } else animateTo(0, render)
+    } else if (gesture === 'close') {
+      if (deltaY > 90) close()
+      else render()
     }
+    gesture = ''
   }
-
-  for (const [i, modal] of modals.entries()) {
-    const prevBtn = document.createElement('button')
-    prevBtn.type = 'button'
-    prevBtn.className = 'lightbox-nav lightbox-prev'
-    prevBtn.textContent = '\u2039'
-    prevBtn.setAttribute('aria-label', 'Previous image')
-
-    const nextBtn = document.createElement('button')
-    nextBtn.type = 'button'
-    nextBtn.className = 'lightbox-nav lightbox-next'
-    nextBtn.textContent = '\u203A'
-    nextBtn.setAttribute('aria-label', 'Next image')
-
-    const counter = document.createElement('div')
-    counter.className = 'lightbox-counter'
-
-    prevBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      goPrev()
-    })
-    nextBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      goNext()
-    })
-
-    modal.appendChild(prevBtn)
-    modal.appendChild(nextBtn)
-    modal.appendChild(counter)
-
-    modal.addEventListener('toggle', (e: Event) => {
-      const te = e as { newState?: string }
-      if (te.newState === 'open') {
-        currentIndex = i
-        restoreOriginal(modal)
-        updateCounter(modal)
-        document.addEventListener('keydown', handleKeydown)
-        modal.addEventListener('touchstart', handleTouchStart, { passive: true })
-        modal.addEventListener('touchend', handleTouchEnd, { passive: true })
-      }
-      else {
-        restoreOriginal(modal)
-        document.removeEventListener('keydown', handleKeydown)
-        modal.removeEventListener('touchstart', handleTouchStart)
-        modal.removeEventListener('touchend', handleTouchEnd)
-      }
-    })
-  }
+  stage.addEventListener('pointerup', endGesture)
+  stage.addEventListener('pointercancel', endGesture)
+  dialog.addEventListener('close', () => { stopProgress(); scene.replaceChildren() })
 }
