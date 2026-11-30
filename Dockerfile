@@ -2,7 +2,9 @@ FROM node:lts-alpine AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+# Node.js LTS images no longer guarantee Corepack is bundled.
+# Install the exact pnpm version declared by package.json.
+RUN npm install --global pnpm@10.34.5
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
