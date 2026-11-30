@@ -120,7 +120,7 @@ export function initImageLightbox(): void {
 
   const startProgress = () => {
     stopProgress()
-    if (!dialog.open || animating || !menu.hidden === false) return
+    if (!dialog.open || animating || menu.hidden === false) return
     progress.style.transform = 'scaleX(0)'
     progressAnimation = progress.animate(
       [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
