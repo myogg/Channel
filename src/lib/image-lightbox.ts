@@ -47,6 +47,8 @@ export function initImageLightbox(): void {
   let startY = 0
   let deltaX = 0
   let deltaY = 0
+  let pointerStartedOnHit = false
+  let suppressHitClick = false
   let timer = 0
   let progressAnimation: Animation | undefined
 
@@ -163,6 +165,14 @@ export function initImageLightbox(): void {
   dialog.querySelector('.channel-viewer-close')?.addEventListener('click', close)
   dialog.addEventListener('click', event => { if (event.target === dialog) close() })
   dialog.addEventListener('cancel', event => { event.preventDefault(); close() })
+  dialog.addEventListener('click', event => {
+    const target = event.target as HTMLElement
+    if (suppressHitClick && target.closest('.channel-viewer-hit')) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      suppressHitClick = false
+    }
+  }, true)
   dialog.querySelector('.channel-viewer-hit-prev')?.addEventListener('click', () => turn(-1))
   dialog.querySelector('.channel-viewer-hit-next')?.addEventListener('click', () => turn(1))
 
@@ -205,7 +215,10 @@ export function initImageLightbox(): void {
   })
 
   stage.addEventListener('pointerdown', event => {
-    if (!dialog.open || animating || (event.target as HTMLElement).closest('button')) return
+    suppressHitClick = false
+    const target = event.target as HTMLElement
+    if (!dialog.open || animating || (target.closest('button') && !target.closest('.channel-viewer-hit'))) return
+    pointerStartedOnHit = Boolean(target.closest('.channel-viewer-hit'))
     dragging = true
     decided = false
     gesture = ''
@@ -236,7 +249,9 @@ export function initImageLightbox(): void {
     dragging = false
     if (gesture === 'turn') {
       if (Math.abs(theta) > 18) {
-        const d = direction
+        const d = theta < 0 ? 1 : -1
+        if (d !== direction) buildTurn(d)
+        suppressHitClick = pointerStartedOnHit
         animateTo(d > 0 ? -90 : 90, () => { current = (current + d + photos.length) % photos.length; render() })
       } else animateTo(0, render)
     } else if (gesture === 'close') {
