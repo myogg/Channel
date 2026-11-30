@@ -47,7 +47,7 @@ export function getImages($: CheerioAPI, message: MessageSelection, options: Mes
             aria-label="${safeCloseLabel}"
           >&times;</button>
           <div class="modal__surface">
-            <img class="modal-img" src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" width="${width}" height="${height}" loading="lazy" />
+            <img class="modal-img" src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" loading="eager" />
           </div>
         </div>
       </div>
