@@ -44,9 +44,3 @@
   pointer-events: none;
   user-select: none;
 }
-
-/* Match the rounded image treatment used in the myogg/astro article gallery.
-   This class is added only to multi-image lightbox popovers. */
-.image-gallery-modal .modal-img {
-  border-radius: 12px;
-}
