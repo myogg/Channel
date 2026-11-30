@@ -32,4 +32,31 @@ describe('extractPost', () => {
     expect(post.content).toBe('Release notes。Details for <a href="/search/result?q=%23release" title="#release">#release</a> and <a href="/search/result?q=%23astro" title="#astro">#astro</a>')
     expect(post.reactions).toEqual([])
   })
+  it('keeps natural dimensions for the single-image modal', async () => {
+    const html = `
+      <div class="tgme_widget_message_wrap">
+        <div class="tgme_widget_message" data-post="ExampleChannel/43">
+          <a class="tgme_widget_message_photo_wrap" style="width: 640px; background-image: url('https://cdn.example/image.jpg')">
+            <i class="tgme_widget_message_photo" style="padding-top: 56.25%"></i>
+          </a>
+          <div class="tgme_widget_message_text js-message_text">Photo post</div>
+        </div>
+      </div>
+    `
+    const $ = load(html)
+    const item = $('.tgme_widget_message_wrap').get(0) ?? null
+    const post = await extractPost($, item, {
+      channel: 'ExampleChannel',
+      telegramHost: 'telegram.me',
+      staticProxy: '/static/',
+      reactionsEnabled: false,
+    })
+
+    expect(post.content).toContain('class="image-list-container image-list-single"')
+    expect(post.content).toContain('class="modal-img" src="/static/https://cdn.example/image.jpg"')
+    expect(post.content).not.toMatch(/class="modal-img"[^>]*width=/)
+    expect(post.content).not.toMatch(/class="modal-img"[^>]*height=/)
+    expect(post.content).toContain('loading="eager"')
+  })
+
 })
