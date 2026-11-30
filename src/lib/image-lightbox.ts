@@ -85,6 +85,9 @@ function initContainer(container: HTMLElement): void {
   }
 
   for (const [i, modal] of modals.entries()) {
+    // Scope the gallery appearance to multi-image popovers only.
+    modal.classList.add('image-gallery-modal')
+
     const prevBtn = document.createElement('button')
     prevBtn.type = 'button'
     prevBtn.className = 'lightbox-nav lightbox-prev'
