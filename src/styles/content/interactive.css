@@ -120,9 +120,11 @@
     }
 
     .modal__surface {
-      @apply relative z-10 m-0 flex w-auto items-center justify-center overflow-hidden box-border px-6 pb-6 pt-12;
-      max-width: calc(100vw - 40px);
-      max-height: calc(100dvh - 40px);
+      @apply relative z-10 m-0 flex w-auto items-center justify-center box-border;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100dvh - 24px);
+      padding: max(3.5rem, env(safe-area-inset-top) + 2.5rem) 12px max(12px, env(safe-area-inset-bottom));
+      overflow: visible;
     }
 
     .modal__close {
@@ -139,8 +141,10 @@
       @apply m-0 block rounded-media border border-line object-contain shadow-soft;
       width: auto !important;
       height: auto !important;
-      max-width: 100% !important;
-      max-height: 100% !important;
+      /* Use viewport limits directly so the original image can expand beyond
+         the thumbnail size while remaining fully visible on small screens. */
+      max-width: calc(100vw - 48px) !important;
+      max-height: calc(100dvh - 112px) !important;
     }
   }
 }
