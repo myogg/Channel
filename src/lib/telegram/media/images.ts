@@ -21,32 +21,34 @@ export function getImages($: CheerioAPI, message: MessageSelection, options: Mes
     const popoverId = `modal-${id}-${photoIndex}`
     const { width, height } = inferImageDimensions($, photoNode)
     fragments.push(`
-      <button
-        type="button"
-        class="image-preview-button image-preview-wrap"
-        popovertarget="${popoverId}"
-        popovertargetaction="show"
-        aria-label="${safePreviewLabel}"
-      >
-        <img src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" width="${width}" height="${height}" loading="${loading}" />
-      </button>
-      <div class="modal" id="${popoverId}" popover="auto" aria-label="Image preview">
+      <div class="image-gallery-item">
         <button
           type="button"
-          class="modal__backdrop"
+          class="image-preview-button image-preview-wrap"
           popovertarget="${popoverId}"
-          popovertargetaction="hide"
-          aria-label="${safeCloseLabel}"
-        ></button>
-        <button
-          type="button"
-          class="modal__close"
-          popovertarget="${popoverId}"
-          popovertargetaction="hide"
-          aria-label="${safeCloseLabel}"
-        >&times;</button>
-        <div class="modal__surface">
-          <img class="modal-img" src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" width="${width}" height="${height}" loading="lazy" />
+          popovertargetaction="show"
+          aria-label="${safePreviewLabel}"
+        >
+          <img src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" width="${width}" height="${height}" loading="${loading}" />
+        </button>
+        <div class="modal" id="${popoverId}" popover="auto" aria-label="Image preview">
+          <button
+            type="button"
+            class="modal__backdrop"
+            popovertarget="${popoverId}"
+            popovertargetaction="hide"
+            aria-label="${safeCloseLabel}"
+          ></button>
+          <button
+            type="button"
+            class="modal__close"
+            popovertarget="${popoverId}"
+            popovertargetaction="hide"
+            aria-label="${safeCloseLabel}"
+          >&times;</button>
+          <div class="modal__surface">
+            <img class="modal-img" src="${getProxiedUrl(staticProxy, imageUrl)}" alt="${safeTitle}" width="${width}" height="${height}" loading="lazy" />
+          </div>
         </div>
       </div>
     `)
@@ -58,6 +60,8 @@ export function getImages($: CheerioAPI, message: MessageSelection, options: Mes
 
   const layoutClass = fragments.length === 1
     ? 'image-list-single'
-    : `image-list-multiple ${fragments.length % 2 === 0 ? 'image-list-even' : 'image-list-odd'}`
+    : fragments.length === 2
+      ? 'image-list-pair'
+      : `image-list-multiple ${fragments.length % 2 === 0 ? 'image-list-even' : 'image-list-odd'}`
   return `<div class="image-list-container ${layoutClass}">${fragments.join('')}</div>`
 }
