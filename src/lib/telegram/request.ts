@@ -3,7 +3,8 @@ import type { LoadedChannelDocument } from './types'
 import * as cheerio from 'cheerio'
 import { defineCachedFunction } from 'ocache'
 import { $fetch } from 'ofetch'
-import { getBooleanEnv, getEnv, getStaticProxy, getTelegramHost, type RuntimeEnv } from '../env'
+import type { RuntimeEnv } from '../env'
+import { getBooleanEnv, getEnv, getStaticProxy, getTelegramHost } from '../env'
 
 interface TelegramHtmlParams {
   host: string
