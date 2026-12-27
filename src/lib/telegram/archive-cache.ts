@@ -151,7 +151,10 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
   ])
 
   const latestChannel = latestPage.channel
-  if (!isArchiveCache(rawCache)) {
+  if (rawCache !== null && !isArchiveCache(rawCache))
+    throw new Error('Archive KV contains an unsupported cache format; refusing to overwrite it')
+
+  if (rawCache === null) {
     const build = createBuild(latestPage)
     const nextCache: ArchiveCache = {
       version: CACHE_VERSION,
@@ -185,7 +188,9 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
     }
   }
 
-  const historicalPage = await getChannelArchivePage(cached.build.nextCursor)
+  const historicalPage = runtimeEnv
+    ? await getChannelArchivePage(cached.build.nextCursor, runtimeEnv)
+    : await getChannelArchivePage(cached.build.nextCursor)
   const buildPosts = mergeArchivePosts(cached.build.posts, latestPage.posts, historicalPage.posts)
   const pagesProcessed = cached.build.pagesProcessed + 1
   const nextCursor = historicalPage.nextCursor
@@ -204,7 +209,7 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
     : {
         ...cached,
         updatedAt: Date.now(),
-        posts: latestPosts,
+        posts: mergeArchivePosts(cached.posts, buildPosts),
         channel: latestChannel,
         build: {
           posts: buildPosts,
@@ -216,7 +221,7 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
   await saveCache(kv, nextCache)
 
   return {
-    count: complete ? nextCache.posts.length : latestPosts.length,
+    count: nextCache.posts.length,
     pagesProcessed,
     historicalPageProcessed: true,
   }
