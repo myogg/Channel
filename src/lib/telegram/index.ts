@@ -4,6 +4,12 @@ import { extractPost } from './parse'
 import { loadChannelDocument } from './request'
 import { normalizeUrlAttribute } from './url'
 
+export interface ChannelArchivePost {
+  id: string
+  title: string
+  datetime: string
+}
+
 export function isRenderablePost(post: Post | null | undefined): post is Post {
   return Boolean(post?.id && post.type === 'text' && post.content)
 }
@@ -35,6 +41,62 @@ export async function getChannelInfo(params: GetChannelInfoParams = {}): Promise
   }
 
   return channelInfo
+}
+
+/**
+ * Read only the small fields used by the archive page.
+ * Avoid full post rendering, syntax highlighting, stickers, and Telegraph expansion.
+ */
+export async function getChannelArchivePage(before = ''): Promise<{
+  posts: ChannelArchivePost[]
+  nextCursor: string
+}> {
+  const { $ } = await loadChannelDocument({ before })
+  const postNodes = $('.tgme_channel_history .tgme_widget_message_wrap').toArray()
+  const posts = postNodes
+    .map((item): ChannelArchivePost | null => {
+      const message = $(item).find('.tgme_widget_message')
+      const className = message.attr('class') ?? ''
+      if (className.includes('service_message'))
+        return null
+
+      const id = (message.attr('data-post') ?? '').split('/').pop() ?? ''
+      const datetime = message.find('.tgme_widget_message_date time').attr('datetime') ?? ''
+      if (!id || !datetime)
+        return null
+
+      const text = message.find('.tgme_widget_message_text').text()
+      const hasMedia = message.find([
+        '.tgme_widget_message_photo',
+        '.tgme_widget_message_video',
+        '.tgme_widget_message_document',
+        '.tgme_widget_message_audio',
+        '.tgme_widget_message_voice',
+        '.tgme_widget_message_sticker',
+        '.tgme_widget_message_poll',
+        '.tgme_widget_message_roundvideo',
+        '.tgme_widget_message_game',
+        '.tgme_widget_message_invoice',
+        '.tgme_widget_message_location',
+        '.tgme_widget_message_contact',
+      ].join(', ')).length > 0
+
+      if (!text.trim() && !hasMedia)
+        return null
+
+      return {
+        id,
+        title: text.match(/^.*?(?=[。\\n]|http\\S)/)?.[0] ?? text,
+        datetime,
+      }
+    })
+    .filter((post): post is ChannelArchivePost => post !== null)
+    .reverse()
+
+  return {
+    posts,
+    nextCursor: posts.at(-1)?.id ?? '',
+  }
 }
 
 export async function getAllChannelPosts(maxPages = 20): Promise<Post[]> {

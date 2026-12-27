@@ -5,21 +5,18 @@ import { getChannelInfo } from '../lib/telegram'
 import { getCachedArchivePosts, type ArchiveKV } from '../lib/telegram/archive-cache'
 import type { Post } from '../types'
 
-// Deployment trigger test; no runtime behavior change.
 const { SITE_URL } = Astro.locals
 const channel = await getChannelInfo()
 const archiveKV = (env as unknown as { CHANNEL_ARCHIVE?: ArchiveKV }).CHANNEL_ARCHIVE
-const cfContext = (Astro.locals as typeof Astro.locals & {
-  cfContext?: { waitUntil(promise: Promise<unknown>): void }
-}).cfContext
-const posts = await getCachedArchivePosts(archiveKV, cfContext)
+const archive = await getCachedArchivePosts(archiveKV, channel.posts)
+const posts = archive.posts
 const pageSeo = { title: 'Archive' }
 
 interface MonthGroup {
   year: number
   month: number
   label: string
-  posts: Post[]
+  posts: typeof posts
 }
 
 const groups: MonthGroup[] = []
@@ -45,6 +42,11 @@ function truncate(text: string, max = 20): string {
 <BaseLayout channel={channel} seo={pageSeo} pageType="page">
   <section class="archive" aria-labelledby="archive-title">
     <h1 id="archive-title">Archive</h1>
+    {archive.building && archive.cacheAvailable && (
+      <p class="archive-cache-status" data-archive-cache-status aria-live="polite">
+        正在分批整理历史归档，完成后页面会自动更新…
+      </p>
+    )}
 
     <div class="archive-timeline">
       {
@@ -71,3 +73,39 @@ function truncate(text: string, max = 20): string {
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  const status = document.querySelector<HTMLElement>('[data-archive-cache-status]')
+
+  if (status) {
+    const continueArchiveBuild = async () => {
+      try {
+        for (let page = 0; page < 20; page++) {
+          const response = await fetch('/api/archive-cache', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+          })
+
+          if (!response.ok)
+            throw new Error(`Archive cache request failed: ${response.status}`)
+
+          const result = await response.json() as { complete: boolean }
+          if (result.complete) {
+            window.location.reload()
+            return
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 250))
+        }
+
+        status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
+      }
+      catch (error) {
+        console.error('[archive-cache] Background build failed:', error)
+        status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
+      }
+    }
+
+    void continueArchiveBuild()
+  }
+</script>
