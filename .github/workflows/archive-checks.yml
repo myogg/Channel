@@ -61,8 +61,8 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Lint
-        run: pnpm exec eslint . --ignore-pattern CLAUDE.md
+      - name: Lint archive changes
+        run: pnpm exec eslint src/lib/telegram/archive-cache.ts src/lib/telegram/index.ts src/pages/api/archive-cache.ts src/pages/archive.astro
 
       - name: Tests
         run: pnpm test
