@@ -110,6 +110,16 @@ describe('archive KV cache', () => {
     })
   })
 
+  it('uses a unique latest-page cache key for each scheduled check', async () => {
+    const { kv } = createKV(cache())
+    const runtimeEnv = { CHANNEL: 'janleng' }
+    getChannelArchivePage.mockResolvedValueOnce(page([post('110')], '90'))
+
+    await syncArchiveCache(kv, runtimeEnv, 'scheduled-123')
+
+    expect(getChannelArchivePage).toHaveBeenCalledWith('', runtimeEnv, 'scheduled-123')
+  })
+
   it('starts the initial backfill using the raw Telegram cursor', async () => {
     const { kv, read } = createKV()
     getChannelArchivePage.mockResolvedValueOnce(page([post('105'), post('110')], '100'))
