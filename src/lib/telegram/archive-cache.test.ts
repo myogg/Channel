@@ -163,6 +163,66 @@ describe('archive cache', () => {
     })
   })
 
+  it('coalesces concurrent advances in the same Worker isolate', async () => {
+    const initial = createCache({
+      build: {
+        posts: [{ id: '100', title: 'Post 100', datetime: '2026-01-01T00:00:00.000Z' }],
+        nextCursor: '100',
+        pagesProcessed: 1,
+      },
+    })
+    const { kv, put } = createKV(initial)
+    let releasePage!: (value: { posts: { id: string, title: string, datetime: string }[], nextCursor: string }) => void
+    getChannelArchivePage.mockReturnValueOnce(new Promise((resolve) => {
+      releasePage = resolve
+    }))
+
+    const first = advanceArchiveCache(kv)
+    const second = advanceArchiveCache(kv)
+
+    await Promise.resolve()
+    expect(getChannelArchivePage).toHaveBeenCalledOnce()
+
+    releasePage({
+      posts: [{ id: '80', title: 'Post 80', datetime: '2025-12-01T00:00:00.000Z' }],
+      nextCursor: '80',
+    })
+    const results = await Promise.all([first, second])
+
+    expect(results[0]).toEqual(results[1])
+    expect(put).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the cursor unchanged after Telegram failure so a later request can retry', async () => {
+    const initial = createCache({
+      build: {
+        posts: [{ id: '100', title: 'Post 100', datetime: '2026-01-01T00:00:00.000Z' }],
+        nextCursor: '100',
+        pagesProcessed: 1,
+      },
+    })
+    const { kv, put, read } = createKV(initial)
+    getChannelArchivePage.mockRejectedValueOnce(new Error('Telegram temporarily unavailable'))
+
+    await expect(advanceArchiveCache(kv)).rejects.toThrow('Telegram temporarily unavailable')
+    expect(read()).toEqual(initial)
+    expect(put).not.toHaveBeenCalled()
+
+    getChannelArchivePage.mockResolvedValueOnce({
+      posts: [{ id: '80', title: 'Post 80', datetime: '2025-12-01T00:00:00.000Z' }],
+      nextCursor: '80',
+    })
+    const retry = await advanceArchiveCache(kv)
+
+    expect(retry.complete).toBe(false)
+    expect(read()).toMatchObject({
+      build: {
+        nextCursor: '80',
+        pagesProcessed: 2,
+      },
+    })
+  })
+
   it('completes and publishes the rebuilt archive when Telegram returns an empty page', async () => {
     const initial = createCache({
       build: {
