@@ -192,22 +192,23 @@ export async function getCachedArchivePosts(
  */
 type ArchiveAdvanceResult = { complete: boolean, count: number, pagesProcessed: number }
 
-let advanceInFlight: Promise<ArchiveAdvanceResult> | undefined
+const advanceInFlight = new WeakMap<ArchiveKV, Promise<ArchiveAdvanceResult>>()
 
 export async function advanceArchiveCache(
   kv: ArchiveKV,
 ): Promise<ArchiveAdvanceResult> {
-  if (advanceInFlight)
-    return advanceInFlight
+  const existing = advanceInFlight.get(kv)
+  if (existing)
+    return existing
 
   const pending = advanceArchiveCacheOnce(kv)
-  advanceInFlight = pending
+  advanceInFlight.set(kv, pending)
   try {
     return await pending
   }
   finally {
-    if (advanceInFlight === pending)
-      advanceInFlight = undefined
+    if (advanceInFlight.get(kv) === pending)
+      advanceInFlight.delete(kv)
   }
 }
 
