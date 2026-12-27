@@ -25,7 +25,7 @@ export default {
       TELEGRAM_HOST: env.TELEGRAM_HOST,
       STATIC_PROXY: env.STATIC_PROXY,
       REACTIONS: env.REACTIONS,
-    })
+    }, String(controller.scheduledTime))
     console.info('[archive-cache] Scheduled sync completed', {
       cron: controller.cron,
       count: result.count,
