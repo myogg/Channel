@@ -74,16 +74,15 @@ export async function getCachedArchivePosts(runtime?: ArchiveRuntime): Promise<P
     if (isFresh)
       return cached.posts
 
-    const refresh = refreshArchiveCache(kv).catch((error) => {
-      console.error('[archive-cache] Background refresh failed:', error)
-    })
-
     if (runtime?.ctx?.waitUntil) {
+      const refresh = refreshArchiveCache(kv).catch((error) => {
+        console.error('[archive-cache] Background refresh failed:', error)
+      })
       runtime.ctx.waitUntil(refresh)
       return cached.posts
     }
 
-    return await refresh
+    return refreshArchiveCache(kv)
   }
 
   return refreshArchiveCache(kv)
