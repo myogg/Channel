@@ -13,6 +13,7 @@ interface TelegramHtmlParams {
   before?: string
   after?: string
   q?: string
+  cacheKeySuffix?: string
   headers: Record<string, string>
 }
 
@@ -47,19 +48,21 @@ const loadTelegramHtml = defineCachedFunction(fetchTelegramHtml, {
   maxAge: 60 * 60,
   // A detached refresh has no Cloudflare waitUntil context and can leave a stuck pending promise.
   swr: false,
-  getKey: ({ host, channel, id, before, after, q }) => JSON.stringify({
+  getKey: ({ host, channel, id, before, after, q, cacheKeySuffix }) => JSON.stringify({
     host,
     channel,
     id: id || '',
     before: before || '',
     after: after || '',
     q: q || '',
+    cacheKeySuffix: cacheKeySuffix || '',
   }),
 })
 
 export async function loadChannelDocument(
   params: GetChannelInfoParams & { id?: string } = {},
   runtimeEnv: RuntimeEnv = import.meta.env,
+  cacheKeySuffix?: string,
 ): Promise<LoadedChannelDocument> {
   const { before, after, q, id } = params
   const host = getTelegramHost(runtimeEnv)
@@ -75,6 +78,7 @@ export async function loadChannelDocument(
     before,
     after,
     q,
+    cacheKeySuffix,
     headers: getTelegramRequestHeaders(),
   })
 
