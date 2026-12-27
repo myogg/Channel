@@ -1,13 +1,15 @@
 ---
+import { env } from 'cloudflare:workers'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { getChannelInfo } from '../lib/telegram'
-import { getCachedArchivePosts } from '../lib/telegram/archive-cache'
+import { getCachedArchivePosts, type ArchiveKV } from '../lib/telegram/archive-cache'
 import type { Post } from '../types'
 
 // Deployment trigger test; no runtime behavior change.
 const { SITE_URL } = Astro.locals
 const channel = await getChannelInfo()
-const posts = await getCachedArchivePosts(Astro.locals.runtime)
+const archiveKV = (env as unknown as { CHANNEL_ARCHIVE?: ArchiveKV }).CHANNEL_ARCHIVE
+const posts = await getCachedArchivePosts(archiveKV, Astro.locals.cfContext)
 const pageSeo = { title: 'Archive' }
 
 interface MonthGroup {
