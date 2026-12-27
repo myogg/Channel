@@ -86,7 +86,7 @@ export async function getChannelArchivePage(before = ''): Promise<{
 
       return {
         id,
-        title: text.match(/^.*?(?=[。\\n]|http\\S)/)?.[0] ?? text,
+        title: getArchiveTitle(text),
         datetime,
       }
     })
