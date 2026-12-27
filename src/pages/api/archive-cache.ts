@@ -1,6 +1,6 @@
+import type { ArchiveKV } from '../../lib/telegram/archive-cache'
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
-import type { ArchiveKV } from '../../lib/telegram/archive-cache'
 import { advanceArchiveCache } from '../../lib/telegram/archive-cache'
 
 export const POST: APIRoute = async () => {
