@@ -29,6 +29,9 @@
     }
   ],
   "previews": {
+    "vars": {
+      "CHANNEL": "janleng"
+    },
     "kv_namespaces": [
       {
         "binding": "SESSION",
