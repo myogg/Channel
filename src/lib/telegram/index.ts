@@ -58,6 +58,12 @@ export async function getChannelArchivePage(before = ''): Promise<{
 }> {
   const { $ } = await loadChannelDocument({ before })
   const postNodes = $('.tgme_channel_history .tgme_widget_message_wrap').toArray()
+  // Telegram's page is ordered oldest-to-newest in the source DOM.
+  // Keep the raw oldest message ID as the cursor even when that message is filtered
+  // from the renderable archive (for example, a service-only page).
+  const rawOldestMessage = postNodes[0] ? $(postNodes[0]).find('.tgme_widget_message') : null
+  const rawOldestId = rawOldestMessage?.attr('data-post')?.split('/').pop() ?? ''
+
   const posts = postNodes
     .map((item): ChannelArchivePost | null => {
       const message = $(item).find('.tgme_widget_message')
@@ -100,7 +106,7 @@ export async function getChannelArchivePage(before = ''): Promise<{
 
   return {
     posts,
-    nextCursor: posts.at(-1)?.id ?? '',
+    nextCursor: rawOldestId,
   }
 }
 
