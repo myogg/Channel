@@ -27,5 +27,13 @@
       "binding": "CHANNEL_ARCHIVE",
       "id": "ecd836974cd543a7a5294a27db2924d1"
     }
-  ]
+  ],
+  "previews": {
+    "kv_namespaces": [
+      {
+        "binding": "CHANNEL_ARCHIVE",
+        "id": "a37817824618446e80d681f25618fddb"
+      }
+    ]
+  }
 }
