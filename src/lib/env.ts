@@ -1,6 +1,6 @@
 import type { NavItem } from '../types'
 
-type Env = Record<string, string | undefined>
+export type RuntimeEnv = Record<string, string | undefined>
 
 export const DEFAULT_TELEGRAM_HOST = 'telegram.me'
 
@@ -11,11 +11,11 @@ function getProcessEnv(name: string): string | undefined {
 /**
  * Runtime envs must win over Vite's build-time import.meta.env values.
  */
-export function getEnv(env: Env | undefined, name: string): string | undefined {
+export function getEnv(env: RuntimeEnv | undefined, name: string): string | undefined {
   return getProcessEnv(name) ?? env?.[name]
 }
 
-export function getStaticProxy(env: Env): string {
+export function getStaticProxy(env: RuntimeEnv): string {
   return getEnv(env, 'STATIC_PROXY') ?? '/static/'
 }
 
@@ -31,7 +31,7 @@ export function getTargetWhitelist(env: Env | undefined): string[] {
   return [...new Set(hostnames)]
 }
 
-export function getBooleanEnv(env: Env, name: string): boolean | undefined {
+export function getBooleanEnv(env: RuntimeEnv, name: string): boolean | undefined {
   const value = getEnv(env, name)
   return value === undefined ? undefined : value === 'true' || value === '1'
 }
