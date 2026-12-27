@@ -190,7 +190,11 @@ export async function getCachedArchivePosts(
  * Advance the archive by one Telegram history page per request.
  * This keeps each Worker invocation bounded instead of parsing up to 20 pages at once.
  */
-type ArchiveAdvanceResult = { complete: boolean, count: number, pagesProcessed: number }
+interface ArchiveAdvanceResult {
+  complete: boolean
+  count: number
+  pagesProcessed: number
+}
 
 const advanceInFlight = new WeakMap<ArchiveKV, Promise<ArchiveAdvanceResult>>()
 
