@@ -1,11 +1,13 @@
 import { handle } from '@astrojs/cloudflare/handler'
 import { syncArchiveCache, type ArchiveKV } from './lib/telegram/archive-cache'
 
-interface Env {
-  CHANNEL?: string
-  TELEGRAM_HOST?: string
-  STATIC_PROXY?: string
-  REACTIONS?: string
+declare global {
+  interface Env {
+    CHANNEL?: string
+    TELEGRAM_HOST?: string
+    STATIC_PROXY?: string
+    REACTIONS?: string
+  }
 }
 
 export default {
