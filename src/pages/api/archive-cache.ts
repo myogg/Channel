@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro'
 import { env } from 'cloudflare:workers'
-import { advanceArchiveCache, type ArchiveKV } from '../../lib/telegram/archive-cache'
+import type { ArchiveKV } from '../../lib/telegram/archive-cache'
+import { advanceArchiveCache } from '../../lib/telegram/archive-cache'
 
 export const POST: APIRoute = async () => {
   const archiveKV = (env as unknown as { CHANNEL_ARCHIVE?: ArchiveKV }).CHANNEL_ARCHIVE
