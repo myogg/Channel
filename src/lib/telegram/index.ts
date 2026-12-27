@@ -3,6 +3,7 @@ import { modifyHTMLContent } from './content'
 import { extractPost } from './parse'
 import { loadChannelDocument } from './request'
 import { normalizeUrlAttribute } from './url'
+import type { RuntimeEnv } from '../env'
 
 export interface ChannelArchivePost {
   id: string
@@ -66,8 +67,10 @@ function getArchiveTitle(text: string): string {
   return stopIndexes.length ? text.slice(0, Math.min(...stopIndexes)) : text
 }
 
-export async function getChannelArchivePage(before = ''): Promise<ChannelArchivePage> {
-  const { $, telegramHost, staticProxy } = await loadChannelDocument({ before })
+export async function getChannelArchivePage(before = '', runtimeEnv?: RuntimeEnv): Promise<ChannelArchivePage> {
+  const { $, telegramHost, staticProxy } = runtimeEnv
+    ? await loadChannelDocument({ before }, runtimeEnv)
+    : await loadChannelDocument({ before })
   const postNodes = $('.tgme_channel_history .tgme_widget_message_wrap').toArray()
   // Keep the oldest raw Telegram message ID as the cursor even when that
   // message is filtered from the renderable archive (for example, a service-only page).
