@@ -81,6 +81,10 @@ function truncate(text: string, max = 20): string {
   if (status) {
     const continueArchiveBuild = async () => {
       for (let page = 0; page < 20; page++) {
+        // KV allows at most one write per key per second. Keep a small safety margin,
+        // including before the first advance after the page initialized the cache.
+        await new Promise((resolve) => setTimeout(resolve, 1100))
+
         const response = await fetch('/api/archive-cache', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -95,8 +99,6 @@ function truncate(text: string, max = 20): string {
           window.location.reload()
           return
         }
-
-        await new Promise((resolve) => setTimeout(resolve, 250))
       }
 
       status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
