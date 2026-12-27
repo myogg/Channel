@@ -95,11 +95,20 @@ export async function getCachedArchivePosts(kv?: ArchiveKV): Promise<ArchiveSnap
 
   try {
     const cached = await kv.get(CACHE_KEY, { type: 'json' })
-    if (!isArchiveCache(cached)) {
+    if (cached === null) {
       return {
         posts: [],
         building: false,
         cacheAvailable: true,
+      }
+    }
+
+    if (!isArchiveCache(cached)) {
+      console.error('[archive-cache] Unsupported KV cache format')
+      return {
+        posts: [],
+        building: false,
+        cacheAvailable: false,
       }
     }
 
@@ -151,9 +160,6 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
   ])
 
   const latestChannel = latestPage.channel
-  if (rawCache !== null && !isArchiveCache(rawCache))
-    throw new Error('Archive KV contains an unsupported cache format; refusing to overwrite it')
-
   if (rawCache === null) {
     const build = createBuild(latestPage)
     const nextCache: ArchiveCache = {
@@ -170,6 +176,9 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
       historicalPageProcessed: false,
     }
   }
+
+  if (!isArchiveCache(rawCache))
+    throw new Error('Archive KV contains an unsupported cache format; refusing to overwrite it')
 
   const cached = rawCache
   const latestPosts = mergeArchivePosts(latestPage.posts, cached.posts)
