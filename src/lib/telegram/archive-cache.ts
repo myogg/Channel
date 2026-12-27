@@ -1,5 +1,6 @@
 import type { ChannelArchiveMetadata, ChannelArchivePage, ChannelArchivePost } from './index'
 import { getChannelArchivePage } from './index'
+import type { RuntimeEnv } from '../env'
 
 const CACHE_KEY = 'archive:posts:v1'
 const CACHE_VERSION = 2
@@ -127,12 +128,12 @@ const syncInFlight = new WeakMap<ArchiveKV, Promise<ArchiveSyncResult>>()
  * - If a historical backfill is already in progress, advance it by one page.
  * - Never discard previously cached posts and write the KV key only once per run.
  */
-export async function syncArchiveCache(kv: ArchiveKV): Promise<ArchiveSyncResult> {
+export async function syncArchiveCache(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Promise<ArchiveSyncResult> {
   const existing = syncInFlight.get(kv)
   if (existing)
     return existing
 
-  const pending = syncArchiveCacheOnce(kv)
+  const pending = syncArchiveCacheOnce(kv, runtimeEnv)
   syncInFlight.set(kv, pending)
   try {
     return await pending
@@ -143,10 +144,10 @@ export async function syncArchiveCache(kv: ArchiveKV): Promise<ArchiveSyncResult
   }
 }
 
-async function syncArchiveCacheOnce(kv: ArchiveKV): Promise<ArchiveSyncResult> {
+async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Promise<ArchiveSyncResult> {
   const [rawCache, latestPage] = await Promise.all([
     kv.get(CACHE_KEY, { type: 'json' }),
-    getChannelArchivePage(),
+    runtimeEnv ? getChannelArchivePage('', runtimeEnv) : getChannelArchivePage(),
   ])
 
   const latestChannel = latestPage.channel
