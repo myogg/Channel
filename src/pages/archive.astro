@@ -80,33 +80,31 @@ function truncate(text: string, max = 20): string {
 
   if (status) {
     const continueArchiveBuild = async () => {
-      try {
-        for (let page = 0; page < 20; page++) {
-          const response = await fetch('/api/archive-cache', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-          })
+      for (let page = 0; page < 20; page++) {
+        const response = await fetch('/api/archive-cache', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+        })
 
-          if (!response.ok) {
-            throw new Error(`Archive cache request failed: ${response.status}`)
-          }
-
-          const result = (await response.json()) as { complete: boolean }
-          if (result.complete) {
-            window.location.reload()
-            return
-          }
-
-          await new Promise((resolve) => setTimeout(resolve, 250))
+        if (!response.ok) {
+          throw new Error(`Archive cache request failed: ${response.status}`)
         }
 
-        status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
-      } catch (error) {
-        console.error('[archive-cache] Background build failed:', error)
-        status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
+        const result = (await response.json()) as { complete: boolean }
+        if (result.complete) {
+          window.location.reload()
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 250))
       }
+
+      status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
     }
 
-    void continueArchiveBuild()
+    void continueArchiveBuild().catch((error) => {
+      console.error('[archive-cache] Background build failed:', error)
+      status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
+    })
   }
 </script>
