@@ -149,7 +149,7 @@ describe('archive KV cache', () => {
     expect(getChannelArchivePage).toHaveBeenNthCalledWith(2, '100')
     expect(result.historicalPageProcessed).toBe(true)
     expect(read()).toMatchObject({
-      posts: [post('130'), post('120'), post('110'), post('100'), post('90'), post('80')],
+      posts: [post('130'), post('120'), post('110'), post('100'), post('95'), post('90'), post('80')],
       build: { nextCursor: '90', pagesProcessed: 2 },
     })
   })
