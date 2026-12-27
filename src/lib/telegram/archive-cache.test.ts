@@ -224,6 +224,29 @@ describe('archive cache', () => {
     })
   })
 
+  it('continues pagination when a page has no renderable posts but has a raw cursor', async () => {
+    const initial = createCache({
+      build: {
+        posts: [{ id: '100', title: 'Post 100', datetime: '2026-01-01T00:00:00.000Z' }],
+        nextCursor: '100',
+        pagesProcessed: 1,
+      },
+    })
+    const { kv, read } = createKV(initial)
+    getChannelArchivePage.mockResolvedValueOnce({ posts: [], nextCursor: '80' })
+
+    const result = await advanceArchiveCache(kv)
+
+    expect(result).toEqual({ complete: false, count: 1, pagesProcessed: 2 })
+    expect(read()).toMatchObject({
+      build: {
+        posts: [{ id: '100', title: 'Post 100', datetime: '2026-01-01T00:00:00.000Z' }],
+        nextCursor: '80',
+        pagesProcessed: 2,
+      },
+    })
+  })
+
   it('completes and publishes the rebuilt archive when Telegram returns an empty page', async () => {
     const initial = createCache({
       build: {
