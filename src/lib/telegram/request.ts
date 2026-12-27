@@ -3,7 +3,7 @@ import type { LoadedChannelDocument } from './types'
 import * as cheerio from 'cheerio'
 import { defineCachedFunction } from 'ocache'
 import { $fetch } from 'ofetch'
-import { getBooleanEnv, getEnv, getStaticProxy, getTelegramHost } from '../env'
+import { getBooleanEnv, getEnv, getStaticProxy, getTelegramHost, type RuntimeEnv } from '../env'
 
 interface TelegramHtmlParams {
   host: string
@@ -66,12 +66,13 @@ const loadTelegramHtml = defineCachedFunction(fetchTelegramHtml, {
 
 export async function loadChannelDocument(
   params: GetChannelInfoParams & { id?: string } = {},
+  runtimeEnv: RuntimeEnv = import.meta.env,
 ): Promise<LoadedChannelDocument> {
   const { before, after, q, id } = params
-  const host = getTelegramHost(import.meta.env)
-  const channel = getRequiredEnv('CHANNEL')
-  const staticProxy = getStaticProxy(import.meta.env)
-  const reactionsEnabled = getBooleanEnv(import.meta.env, 'REACTIONS')
+  const host = getTelegramHost(runtimeEnv)
+  const channel = getEnv(runtimeEnv, 'CHANNEL') ?? (() => { throw new Error('Missing required env: CHANNEL') })()
+  const staticProxy = getStaticProxy(runtimeEnv)
+  const reactionsEnabled = getBooleanEnv(runtimeEnv, 'REACTIONS')
   const html = await loadTelegramHtml({
     host,
     channel,
