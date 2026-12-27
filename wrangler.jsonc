@@ -22,6 +22,10 @@
     {
       "binding": "SESSION",
       "id": "7d83d25de6b24d97accff74c9a94f6ec"
+    },
+    {
+      "binding": "CHANNEL_ARCHIVE",
+      "id": "636a2baefb67489ca0761e55a046f73f"
     }
   ]
 }
