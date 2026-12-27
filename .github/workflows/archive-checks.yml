@@ -62,7 +62,7 @@ jobs:
         run: pnpm typecheck
 
       - name: Lint
-        run: pnpm lint
+        run: pnpm lint -- --ignore-pattern CLAUDE.md
 
       - name: Tests
         run: pnpm test
