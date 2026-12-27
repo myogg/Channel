@@ -1,5 +1,6 @@
 import type { Post } from '../../types'
-import { getChannelArchivePage, type ChannelArchivePost } from './index'
+import type { ChannelArchivePost } from './index'
+import { getChannelArchivePage } from './index'
 
 const CACHE_KEY = 'archive:posts:v1'
 const CACHE_VERSION = 2
@@ -21,8 +22,8 @@ interface ArchiveCache {
 }
 
 export interface ArchiveKV {
-  get(key: string, options?: { type: 'json' }): Promise<unknown>
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+  get: (key: string, options?: { type: 'json' }) => Promise<unknown>
+  put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>
 }
 
 export interface ArchiveSnapshot {
@@ -191,7 +192,7 @@ export async function getCachedArchivePosts(
  */
 export async function advanceArchiveCache(
   kv: ArchiveKV,
-): Promise<{ complete: boolean; count: number; pagesProcessed: number }> {
+): Promise<{ complete: boolean, count: number, pagesProcessed: number }> {
   const cached = await kv.get(CACHE_KEY, { type: 'json' })
   if (!isArchiveCache(cached))
     throw new Error('Archive cache has not been initialized')
