@@ -1,4 +1,5 @@
 import type { Post } from '../../types'
+import type { ChannelArchivePost } from './index'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { advanceArchiveCache, getCachedArchivePosts } from './archive-cache'
 
@@ -172,7 +173,7 @@ describe('archive cache', () => {
       },
     })
     const { kv, put } = createKV(initial)
-    let releasePage!: (value: { posts: { id: string, title: string, datetime: string }[], nextCursor: string }) => void
+    let releasePage!: (value: { posts: ChannelArchivePost[], nextCursor: string }) => void
     getChannelArchivePage.mockReturnValueOnce(new Promise((resolve) => {
       releasePage = resolve
     }))
