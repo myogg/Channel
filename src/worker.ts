@@ -1,5 +1,5 @@
-import { handle } from '@astrojs/cloudflare/handler'
 import type { ArchiveKV } from './lib/telegram/archive-cache'
+import { handle } from '@astrojs/cloudflare/handler'
 import { syncArchiveCache } from './lib/telegram/archive-cache'
 
 declare global {
