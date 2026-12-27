@@ -71,7 +71,7 @@ function createBuild(page: ChannelArchivePage): ArchiveBuild | undefined {
     return undefined
 
   return {
-    posts: page.posts,
+    posts: mergeArchivePosts(page.posts),
     nextCursor,
     pagesProcessed: 1,
   }
@@ -119,12 +119,6 @@ export async function getCachedArchivePosts(kv?: ArchiveKV): Promise<ArchiveSnap
   }
 }
 
-interface ArchiveSyncResult {
-  count: number
-  pagesProcessed: number
-  historicalPageProcessed: boolean
-}
-
 const syncInFlight = new WeakMap<ArchiveKV, Promise<ArchiveSyncResult>>()
 
 /**
@@ -161,7 +155,7 @@ async function syncArchiveCacheOnce(kv: ArchiveKV): Promise<ArchiveSyncResult> {
     const nextCache: ArchiveCache = {
       version: CACHE_VERSION,
       updatedAt: Date.now(),
-      posts: latestPage.posts,
+      posts: mergeArchivePosts(latestPage.posts),
       channel: latestChannel,
       ...(build ? { build } : {}),
     }
