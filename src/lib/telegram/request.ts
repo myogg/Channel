@@ -15,14 +15,6 @@ interface TelegramHtmlParams {
   headers: Record<string, string>
 }
 
-function getRequiredEnv(name: string): string {
-  const value = getEnv(import.meta.env, name)
-  if (!value) {
-    throw new Error(`Missing required env: ${name}`)
-  }
-  return value
-}
-
 export function getTelegramRequestHeaders(): Record<string, string> {
   return {
     'accept': 'text/html,application/xhtml+xml',
@@ -70,7 +62,9 @@ export async function loadChannelDocument(
 ): Promise<LoadedChannelDocument> {
   const { before, after, q, id } = params
   const host = getTelegramHost(runtimeEnv)
-  const channel = getEnv(runtimeEnv, 'CHANNEL') ?? (() => { throw new Error('Missing required env: CHANNEL') })()
+  const channel = getEnv(runtimeEnv, 'CHANNEL')
+  if (!channel)
+    throw new Error('Missing required env: CHANNEL')
   const staticProxy = getStaticProxy(runtimeEnv)
   const reactionsEnabled = getBooleanEnv(runtimeEnv, 'REACTIONS')
   const html = await loadTelegramHtml({
