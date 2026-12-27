@@ -235,8 +235,7 @@ async function advanceArchiveCacheOnce(
   const posts = mergeArchivePosts(cached.build.posts, page.posts)
   const pagesProcessed = cached.build.pagesProcessed + 1
   const nextCursor = page.nextCursor
-  const complete = page.posts.length === 0
-    || !nextCursor
+  const complete = !nextCursor
     || Number(nextCursor) <= 1
     || nextCursor === cached.build.nextCursor
     || pagesProcessed >= MAX_ARCHIVE_PAGES
