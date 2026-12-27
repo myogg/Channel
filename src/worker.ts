@@ -1,5 +1,6 @@
 import { handle } from '@astrojs/cloudflare/handler'
-import { syncArchiveCache, type ArchiveKV } from './lib/telegram/archive-cache'
+import type { ArchiveKV } from './lib/telegram/archive-cache'
+import { syncArchiveCache } from './lib/telegram/archive-cache'
 
 declare global {
   interface Env {
@@ -25,7 +26,7 @@ export default {
       STATIC_PROXY: env.STATIC_PROXY,
       REACTIONS: env.REACTIONS,
     })
-    console.log('[archive-cache] Scheduled sync completed', {
+    console.info('[archive-cache] Scheduled sync completed', {
       cron: controller.cron,
       count: result.count,
       pagesProcessed: result.pagesProcessed,
