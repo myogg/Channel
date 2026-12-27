@@ -1,10 +1,9 @@
 import type { ChannelInfo, GetChannelInfoParams, Post } from '../../types'
+import type { RuntimeEnv } from '../env'
 import { modifyHTMLContent } from './content'
 import { extractPost } from './parse'
 import { loadChannelDocument } from './request'
 import { normalizeUrlAttribute } from './url'
-import type { RuntimeEnv } from '../env'
-
 export interface ChannelArchivePost {
   id: string
   title: string
