@@ -83,8 +83,7 @@ export async function getCachedArchivePosts(runtime?: ArchiveRuntime): Promise<P
       return cached.posts
     }
 
-    await refresh
-    return cached.posts
+    return await refresh
   }
 
   return refreshArchiveCache(kv)
