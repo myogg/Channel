@@ -3,7 +3,6 @@ import { env } from 'cloudflare:workers'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { getChannelInfo } from '../lib/telegram'
 import { getCachedArchivePosts, type ArchiveKV } from '../lib/telegram/archive-cache'
-import type { Post } from '../types'
 
 const { SITE_URL } = Astro.locals
 const channel = await getChannelInfo()
