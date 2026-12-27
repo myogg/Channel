@@ -88,11 +88,12 @@ describe('archive cache', () => {
   })
 
   it('serves a fresh cache without starting a rebuild', async () => {
-    const { kv, put } = createKV(createCache())
+    const cached = createCache()
+    const { kv, put } = createKV(cached)
 
     const result = await getCachedArchivePosts(kv, [createPost('200')])
 
-    expect(result.posts).toEqual(createCache().posts)
+    expect(result.posts).toEqual(cached.posts)
     expect(result.building).toBe(false)
     expect(put).not.toHaveBeenCalled()
   })
