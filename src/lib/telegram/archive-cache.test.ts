@@ -1,5 +1,6 @@
 import type { Post } from '../../types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { advanceArchiveCache, getCachedArchivePosts } from './archive-cache'
 
 const { getChannelArchivePage } = vi.hoisted(() => ({
   getChannelArchivePage: vi.fn(),
@@ -9,7 +10,6 @@ vi.mock('./index', () => ({
   getChannelArchivePage,
 }))
 
-import { advanceArchiveCache, getCachedArchivePosts } from './archive-cache'
 
 const CACHE_KEY = 'archive:posts:v1'
 const RETENTION_SECONDS = 30 * 24 * 60 * 60
