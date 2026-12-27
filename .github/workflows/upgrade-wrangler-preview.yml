@@ -1,0 +1,56 @@
+name: Upgrade Wrangler for Cloudflare Previews
+
+on:
+  push:
+    branches:
+      - feat/archive-kv-cache-v2
+    paths:
+      - .github/workflows/upgrade-wrangler-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upgrade-wrangler-preview
+  cancel-in-progress: false
+
+jobs:
+  upgrade-wrangler:
+    if: github.ref == 'refs/heads/feat/archive-kv-cache-v2'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/archive-kv-cache-v2
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Upgrade Wrangler and regenerate lockfile
+        run: pnpm add --save-dev --save-exact wrangler@4.135.0
+
+      - name: Verify lockfile is in sync
+        run: pnpm install --frozen-lockfile
+
+      - name: Commit updated dependency files
+        run: |
+          if git diff --quiet -- package.json pnpm-lock.yaml; then
+            echo "Wrangler is already at the target version; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json pnpm-lock.yaml
+          git commit -m "chore: upgrade Wrangler for Cloudflare Previews"
+          git push origin HEAD:feat/archive-kv-cache-v2

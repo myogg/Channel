@@ -77,7 +77,10 @@ export function initImageLightbox(): void {
     const caption = document.createElement('div')
     caption.className = 'channel-face-caption'
     caption.textContent = photo.alt
-    face.append(blur, scrim, img, caption)
+    face.appendChild(blur)
+    face.appendChild(scrim)
+    face.appendChild(img)
+    face.appendChild(caption)
     const detect = () => face.classList.toggle('is-portrait', img.naturalHeight > img.naturalWidth)
     if (img.complete && img.naturalWidth) detect()
     else img.addEventListener('load', detect, { once: true })
@@ -107,7 +110,8 @@ export function initImageLightbox(): void {
     const next = (current + d + photos.length) % photos.length
     const to = makeFace(photos[next])
     to.style.transform = 'rotateY(' + (d > 0 ? 90 : -90) + 'deg) translateZ(' + radius + 'px)'
-    scene.append(from, to)
+    scene.appendChild(from)
+    scene.appendChild(to)
   }
 
   const animateTo = (end: number, done: () => void) => {

@@ -1,19 +1,21 @@
 ---
+import { env } from 'cloudflare:workers'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { getChannelInfo, getAllChannelPosts } from '../lib/telegram'
-import type { Post } from '../types'
+import { getChannelInfo } from '../lib/telegram'
+import { getCachedArchivePosts, type ArchiveKV } from '../lib/telegram/archive-cache'
 
-// Deployment trigger test; no runtime behavior change.
 const { SITE_URL } = Astro.locals
 const channel = await getChannelInfo()
-const posts = await getAllChannelPosts()
+const archiveKV = (env as unknown as { CHANNEL_ARCHIVE?: ArchiveKV }).CHANNEL_ARCHIVE
+const archive = await getCachedArchivePosts(archiveKV, channel.posts)
+const posts = archive.posts
 const pageSeo = { title: 'Archive' }
 
 interface MonthGroup {
   year: number
   month: number
   label: string
-  posts: Post[]
+  posts: typeof posts
 }
 
 const groups: MonthGroup[] = []
@@ -39,6 +41,13 @@ function truncate(text: string, max = 20): string {
 <BaseLayout channel={channel} seo={pageSeo} pageType="page">
   <section class="archive" aria-labelledby="archive-title">
     <h1 id="archive-title">Archive</h1>
+    {
+      archive.building && archive.cacheAvailable && (
+        <p class="archive-cache-status" data-archive-cache-status aria-live="polite">
+          正在分批整理历史归档，完成后页面会自动更新…
+        </p>
+      )
+    }
 
     <div class="archive-timeline">
       {
@@ -65,3 +74,39 @@ function truncate(text: string, max = 20): string {
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  const status = document.querySelector<HTMLElement>('[data-archive-cache-status]')
+
+  if (status) {
+    const continueArchiveBuild = async () => {
+      for (let page = 0; page < 20; page++) {
+        // KV allows at most one write per key per second. Keep a small safety margin,
+        // including before the first advance after the page initialized the cache.
+        await new Promise((resolve) => setTimeout(resolve, 1100))
+
+        const response = await fetch('/api/archive-cache', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+        })
+
+        if (!response.ok) {
+          throw new Error(`Archive cache request failed: ${response.status}`)
+        }
+
+        const result = (await response.json()) as { complete: boolean }
+        if (result.complete) {
+          window.location.reload()
+          return
+        }
+      }
+
+      status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
+    }
+
+    void continueArchiveBuild().catch((error) => {
+      console.error('[archive-cache] Background build failed:', error)
+      status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
+    })
+  }
+</script>
