@@ -1,6 +1,6 @@
 import type { GetChannelInfoParams } from '../../types'
-import type { LoadedChannelDocument } from './types'
 import type { RuntimeEnv } from '../env'
+import type { LoadedChannelDocument } from './types'
 import * as cheerio from 'cheerio'
 import { defineCachedFunction } from 'ocache'
 import { $fetch } from 'ofetch'
