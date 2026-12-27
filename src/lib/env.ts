@@ -5,7 +5,7 @@ export type RuntimeEnv = Record<string, string | undefined>
 export const DEFAULT_TELEGRAM_HOST = 'telegram.me'
 
 function getProcessEnv(name: string): string | undefined {
-  return (Reflect.get(globalThis, 'process') as { env?: Env } | undefined)?.env?.[name]
+  return (Reflect.get(globalThis, 'process') as { env?: RuntimeEnv } | undefined)?.env?.[name]
 }
 
 /**
@@ -19,11 +19,11 @@ export function getStaticProxy(env: RuntimeEnv): string {
   return getEnv(env, 'STATIC_PROXY') ?? '/static/'
 }
 
-export function getTelegramHost(env: Env): string {
+export function getTelegramHost(env: RuntimeEnv): string {
   return getEnv(env, 'TELEGRAM_HOST') ?? DEFAULT_TELEGRAM_HOST
 }
 
-export function getTargetWhitelist(env: Env | undefined): string[] {
+export function getTargetWhitelist(env: RuntimeEnv | undefined): string[] {
   const hostnames = parseCsvList(getEnv(env, 'TARGET_WHITELIST'))
     .map(hostname => hostname.toLowerCase())
     .filter(isValidHostname)
