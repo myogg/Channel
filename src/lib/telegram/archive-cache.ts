@@ -1,11 +1,9 @@
-import type { Post } from '../../types'
-import type { ChannelArchivePost } from './index'
+import type { RuntimeEnv } from '../env'
+import type { ChannelArchiveMetadata, ChannelArchivePage, ChannelArchivePost } from './index'
 import { getChannelArchivePage } from './index'
 
 const CACHE_KEY = 'archive:posts:v1'
 const CACHE_VERSION = 2
-const CACHE_MAX_AGE_MS = 60 * 60 * 1000
-const CACHE_RETENTION_SECONDS = 30 * 24 * 60 * 60
 const MAX_ARCHIVE_PAGES = 20
 
 interface ArchiveBuild {
@@ -18,24 +16,26 @@ interface ArchiveCache {
   version: typeof CACHE_VERSION
   updatedAt: number
   posts: ChannelArchivePost[]
+  channel?: ChannelArchiveMetadata
   build?: ArchiveBuild
 }
 
 export interface ArchiveKV {
   get: (key: string, options?: { type: 'json' }) => Promise<unknown>
-  put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>
+  put: (key: string, value: string) => Promise<void>
 }
 
 export interface ArchiveSnapshot {
   posts: ChannelArchivePost[]
+  channel?: ChannelArchiveMetadata
   building: boolean
   cacheAvailable: boolean
 }
 
-function toArchivePosts(posts: Post[]): ChannelArchivePost[] {
-  return posts
-    .filter(post => post.id && post.datetime)
-    .map(({ id, title, datetime }) => ({ id, title, datetime }))
+interface ArchiveSyncResult {
+  count: number
+  pagesProcessed: number
+  historicalPageProcessed: boolean
 }
 
 function mergeArchivePosts(...groups: ChannelArchivePost[][]): ChannelArchivePost[] {
@@ -66,175 +66,143 @@ function isArchiveCache(value: unknown): value is ArchiveCache {
     ))
 }
 
-function createBuild(posts: ChannelArchivePost[]): ArchiveBuild | undefined {
-  const nextCursor = posts.at(-1)?.id ?? ''
-  if (!nextCursor || Number(nextCursor) <= 1 || posts.length === 0)
+function createBuild(page: ChannelArchivePage): ArchiveBuild | undefined {
+  const nextCursor = page.nextCursor
+  if (!nextCursor || Number(nextCursor) <= 1)
     return undefined
 
   return {
-    posts,
+    posts: mergeArchivePosts(page.posts),
     nextCursor,
     pagesProcessed: 1,
   }
 }
 
 async function saveCache(kv: ArchiveKV, cache: ArchiveCache): Promise<void> {
-  await kv.put(CACHE_KEY, JSON.stringify(cache), {
-    expirationTtl: CACHE_RETENTION_SECONDS,
-  })
+  // No expirationTtl: the archive is durable and is not a short-lived page cache.
+  await kv.put(CACHE_KEY, JSON.stringify(cache))
 }
 
-export async function getCachedArchivePosts(
-  kv?: ArchiveKV,
-  initialPosts: Post[] = [],
-): Promise<ArchiveSnapshot> {
-  const fallbackPosts = toArchivePosts(initialPosts)
+/** Read only from KV. This function never contacts Telegram or starts a rebuild. */
+export async function getCachedArchivePosts(kv?: ArchiveKV): Promise<ArchiveSnapshot> {
   if (!kv) {
     return {
-      posts: fallbackPosts,
+      posts: [],
       building: false,
       cacheAvailable: false,
     }
   }
 
-  let cached: unknown = null
   try {
-    cached = await kv.get(CACHE_KEY, { type: 'json' })
-  }
-  catch (error) {
-    console.error('[archive-cache] Failed to read KV cache:', error)
-    return {
-      posts: fallbackPosts,
-      building: false,
-      cacheAvailable: false,
-    }
-  }
-
-  if (isArchiveCache(cached)) {
-    if (!cached.build && cached.updatedAt > 0 && Date.now() - cached.updatedAt < CACHE_MAX_AGE_MS) {
+    const cached = await kv.get(CACHE_KEY, { type: 'json' })
+    if (cached === null) {
       return {
-        posts: cached.posts,
+        posts: [],
         building: false,
         cacheAvailable: true,
       }
     }
 
-    if (cached.build) {
+    if (!isArchiveCache(cached)) {
+      console.error('[archive-cache] Unsupported KV cache format')
       return {
-        posts: cached.posts.length ? cached.posts : cached.build.posts,
-        building: true,
-        cacheAvailable: true,
-      }
-    }
-
-    const build = createBuild(fallbackPosts)
-    if (!build) {
-      return {
-        posts: cached.posts,
-        building: false,
-        cacheAvailable: true,
-      }
-    }
-
-    try {
-      await saveCache(kv, { ...cached, build })
-      return {
-        posts: cached.posts,
-        building: true,
-        cacheAvailable: true,
-      }
-    }
-    catch (error) {
-      console.error('[archive-cache] Failed to start KV refresh:', error)
-      return {
-        posts: cached.posts,
+        posts: [],
         building: false,
         cacheAvailable: false,
       }
     }
-  }
 
-  const build = createBuild(fallbackPosts)
-  const nextCache: ArchiveCache = build
-    ? {
-        version: CACHE_VERSION,
-        updatedAt: 0,
-        posts: [],
-        build,
-      }
-    : {
-        version: CACHE_VERSION,
-        updatedAt: Date.now(),
-        posts: fallbackPosts,
-      }
-
-  try {
-    await saveCache(kv, nextCache)
     return {
-      posts: build ? build.posts : fallbackPosts,
-      building: Boolean(build),
+      posts: cached.posts.length ? cached.posts : (cached.build?.posts ?? []),
+      channel: cached.channel,
+      building: Boolean(cached.build),
       cacheAvailable: true,
     }
   }
   catch (error) {
-    console.error('[archive-cache] Failed to initialize KV cache:', error)
+    console.error('[archive-cache] Failed to read KV cache:', error)
     return {
-      posts: fallbackPosts,
+      posts: [],
       building: false,
       cacheAvailable: false,
     }
   }
 }
 
+const syncInFlight = new WeakMap<ArchiveKV, Promise<ArchiveSyncResult>>()
+
 /**
- * Advance the archive by one Telegram history page per request.
- * This keeps each Worker invocation bounded instead of parsing up to 20 pages at once.
+ * Scheduled incremental sync:
+ * - Always fetch the newest Telegram page and merge it into the existing archive.
+ * - If a historical backfill is already in progress, advance it by one page.
+ * - Never discard previously cached posts and write the KV key only once per run.
  */
-interface ArchiveAdvanceResult {
-  complete: boolean
-  count: number
-  pagesProcessed: number
-}
-
-const advanceInFlight = new WeakMap<ArchiveKV, Promise<ArchiveAdvanceResult>>()
-
-export async function advanceArchiveCache(
-  kv: ArchiveKV,
-): Promise<ArchiveAdvanceResult> {
-  const existing = advanceInFlight.get(kv)
+export async function syncArchiveCache(kv: ArchiveKV, runtimeEnv?: RuntimeEnv, cacheKeySuffix?: string): Promise<ArchiveSyncResult> {
+  const existing = syncInFlight.get(kv)
   if (existing)
     return existing
 
-  const pending = advanceArchiveCacheOnce(kv)
-  advanceInFlight.set(kv, pending)
+  const pending = syncArchiveCacheOnce(kv, runtimeEnv, cacheKeySuffix)
+  syncInFlight.set(kv, pending)
   try {
     return await pending
   }
   finally {
-    if (advanceInFlight.get(kv) === pending)
-      advanceInFlight.delete(kv)
+    if (syncInFlight.get(kv) === pending)
+      syncInFlight.delete(kv)
   }
 }
 
-async function advanceArchiveCacheOnce(
-  kv: ArchiveKV,
-): Promise<ArchiveAdvanceResult> {
-  const cached = await kv.get(CACHE_KEY, { type: 'json' })
-  if (!isArchiveCache(cached))
-    throw new Error('Archive cache has not been initialized')
+async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv, cacheKeySuffix?: string): Promise<ArchiveSyncResult> {
+  const [rawCache, latestPage] = await Promise.all([
+    kv.get(CACHE_KEY, { type: 'json' }),
+    runtimeEnv || cacheKeySuffix ? getChannelArchivePage('', runtimeEnv, cacheKeySuffix) : getChannelArchivePage(),
+  ])
 
-  if (!cached.build) {
+  const latestChannel = latestPage.channel
+  if (rawCache === null) {
+    const build = createBuild(latestPage)
+    const nextCache: ArchiveCache = {
+      version: CACHE_VERSION,
+      updatedAt: Date.now(),
+      posts: mergeArchivePosts(latestPage.posts),
+      channel: latestChannel,
+      ...(build ? { build } : {}),
+    }
+    await saveCache(kv, nextCache)
     return {
-      complete: true,
-      count: cached.posts.length,
-      pagesProcessed: MAX_ARCHIVE_PAGES,
+      count: latestPage.posts.length,
+      pagesProcessed: 1,
+      historicalPageProcessed: false,
     }
   }
 
-  const page = await getChannelArchivePage(cached.build.nextCursor)
-  const posts = mergeArchivePosts(cached.build.posts, page.posts)
+  if (!isArchiveCache(rawCache))
+    throw new Error('Archive KV contains an unsupported cache format; refusing to overwrite it')
+
+  const cached = rawCache
+  const latestPosts = mergeArchivePosts(latestPage.posts, cached.posts)
+
+  if (!cached.build) {
+    await saveCache(kv, {
+      ...cached,
+      updatedAt: Date.now(),
+      posts: latestPosts,
+      channel: latestChannel,
+    })
+    return {
+      count: latestPosts.length,
+      pagesProcessed: 1,
+      historicalPageProcessed: false,
+    }
+  }
+
+  const historicalPage = runtimeEnv
+    ? await getChannelArchivePage(cached.build.nextCursor, runtimeEnv)
+    : await getChannelArchivePage(cached.build.nextCursor)
+  const buildPosts = mergeArchivePosts(latestPage.posts, cached.build.posts, historicalPage.posts)
   const pagesProcessed = cached.build.pagesProcessed + 1
-  const nextCursor = page.nextCursor
+  const nextCursor = historicalPage.nextCursor
   const complete = !nextCursor
     || Number(nextCursor) <= 1
     || nextCursor === cached.build.nextCursor
@@ -244,12 +212,16 @@ async function advanceArchiveCacheOnce(
     ? {
         version: CACHE_VERSION,
         updatedAt: Date.now(),
-        posts,
+        posts: mergeArchivePosts(buildPosts, cached.posts),
+        channel: latestChannel,
       }
     : {
         ...cached,
+        updatedAt: Date.now(),
+        posts: mergeArchivePosts(buildPosts, cached.posts),
+        channel: latestChannel,
         build: {
-          posts,
+          posts: buildPosts,
           nextCursor,
           pagesProcessed,
         },
@@ -258,8 +230,8 @@ async function advanceArchiveCacheOnce(
   await saveCache(kv, nextCache)
 
   return {
-    complete,
-    count: posts.length,
+    count: nextCache.posts.length,
     pagesProcessed,
+    historicalPageProcessed: true,
   }
 }

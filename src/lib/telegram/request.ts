@@ -1,4 +1,5 @@
 import type { GetChannelInfoParams } from '../../types'
+import type { RuntimeEnv } from '../env'
 import type { LoadedChannelDocument } from './types'
 import * as cheerio from 'cheerio'
 import { defineCachedFunction } from 'ocache'
@@ -12,15 +13,8 @@ interface TelegramHtmlParams {
   before?: string
   after?: string
   q?: string
+  cacheKeySuffix?: string
   headers: Record<string, string>
-}
-
-function getRequiredEnv(name: string): string {
-  const value = getEnv(import.meta.env, name)
-  if (!value) {
-    throw new Error(`Missing required env: ${name}`)
-  }
-  return value
 }
 
 export function getTelegramRequestHeaders(): Record<string, string> {
@@ -54,24 +48,29 @@ const loadTelegramHtml = defineCachedFunction(fetchTelegramHtml, {
   maxAge: 60 * 60,
   // A detached refresh has no Cloudflare waitUntil context and can leave a stuck pending promise.
   swr: false,
-  getKey: ({ host, channel, id, before, after, q }) => JSON.stringify({
+  getKey: ({ host, channel, id, before, after, q, cacheKeySuffix }) => JSON.stringify({
     host,
     channel,
     id: id || '',
     before: before || '',
     after: after || '',
     q: q || '',
+    cacheKeySuffix: cacheKeySuffix || '',
   }),
 })
 
 export async function loadChannelDocument(
   params: GetChannelInfoParams & { id?: string } = {},
+  runtimeEnv: RuntimeEnv = import.meta.env,
+  cacheKeySuffix?: string,
 ): Promise<LoadedChannelDocument> {
   const { before, after, q, id } = params
-  const host = getTelegramHost(import.meta.env)
-  const channel = getRequiredEnv('CHANNEL')
-  const staticProxy = getStaticProxy(import.meta.env)
-  const reactionsEnabled = getBooleanEnv(import.meta.env, 'REACTIONS')
+  const host = getTelegramHost(runtimeEnv)
+  const channel = getEnv(runtimeEnv, 'CHANNEL')
+  if (!channel)
+    throw new Error('Missing required env: CHANNEL')
+  const staticProxy = getStaticProxy(runtimeEnv)
+  const reactionsEnabled = getBooleanEnv(runtimeEnv, 'REACTIONS')
   const html = await loadTelegramHtml({
     host,
     channel,
@@ -79,6 +78,7 @@ export async function loadChannelDocument(
     before,
     after,
     q,
+    cacheKeySuffix,
     headers: getTelegramRequestHeaders(),
   })
 

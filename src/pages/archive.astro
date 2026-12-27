@@ -1,13 +1,22 @@
 ---
 import { env } from 'cloudflare:workers'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { getChannelInfo } from '../lib/telegram'
 import { getCachedArchivePosts, type ArchiveKV } from '../lib/telegram/archive-cache'
+import { getEnv } from '../lib/env'
+import type { ChannelInfo } from '../types'
 
 const { SITE_URL } = Astro.locals
-const channel = await getChannelInfo()
 const archiveKV = (env as unknown as { CHANNEL_ARCHIVE?: ArchiveKV }).CHANNEL_ARCHIVE
-const archive = await getCachedArchivePosts(archiveKV, channel.posts)
+const archive = await getCachedArchivePosts(archiveKV)
+const channel: ChannelInfo = archive.channel
+  ? { ...archive.channel, posts: [] }
+  : {
+      posts: [],
+      title: getEnv(import.meta.env, 'CHANNEL') ?? '',
+      description: '',
+      descriptionHTML: null,
+      avatar: undefined,
+    }
 const posts = archive.posts
 const pageSeo = { title: 'Archive' }
 
@@ -42,9 +51,23 @@ function truncate(text: string, max = 20): string {
   <section class="archive" aria-labelledby="archive-title">
     <h1 id="archive-title">Archive</h1>
     {
-      archive.building && archive.cacheAvailable && (
-        <p class="archive-cache-status" data-archive-cache-status aria-live="polite">
-          正在分批整理历史归档，完成后页面会自动更新…
+      archive.building && (
+        <p class="archive-cache-status" aria-live="polite">
+          历史归档正在后台补全，现有内容仍可正常查看。
+        </p>
+      )
+    }
+    {
+      !archive.cacheAvailable && (
+        <p class="archive-cache-status" role="status">
+          暂时无法读取归档缓存，请稍后再试。
+        </p>
+      )
+    }
+    {
+      archive.cacheAvailable && posts.length === 0 && (
+        <p class="archive-cache-status" role="status">
+          归档正在等待首次同步，请稍后刷新页面。
         </p>
       )
     }
@@ -74,39 +97,3 @@ function truncate(text: string, max = 20): string {
     </div>
   </section>
 </BaseLayout>
-
-<script>
-  const status = document.querySelector<HTMLElement>('[data-archive-cache-status]')
-
-  if (status) {
-    const continueArchiveBuild = async () => {
-      for (let page = 0; page < 20; page++) {
-        // KV allows at most one write per key per second. Keep a small safety margin,
-        // including before the first advance after the page initialized the cache.
-        await new Promise((resolve) => setTimeout(resolve, 1100))
-
-        const response = await fetch('/api/archive-cache', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-        })
-
-        if (!response.ok) {
-          throw new Error(`Archive cache request failed: ${response.status}`)
-        }
-
-        const result = (await response.json()) as { complete: boolean }
-        if (result.complete) {
-          window.location.reload()
-          return
-        }
-      }
-
-      status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
-    }
-
-    void continueArchiveBuild().catch((error) => {
-      console.error('[archive-cache] Background build failed:', error)
-      status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
-    })
-  }
-</script>

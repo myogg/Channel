@@ -62,7 +62,7 @@ jobs:
         run: pnpm typecheck
 
       - name: Lint archive changes
-        run: pnpm exec eslint src/lib/telegram/archive-cache.ts src/lib/telegram/archive-cache.test.ts src/lib/telegram/index.ts src/pages/api/archive-cache.ts src/pages/archive.astro
+        run: pnpm exec eslint src/lib/env.ts src/lib/telegram/archive-cache.ts src/lib/telegram/archive-cache.test.ts src/lib/telegram/index.ts src/lib/telegram/request.ts src/pages/archive.astro src/worker.ts
 
       - name: Tests
         run: pnpm test
