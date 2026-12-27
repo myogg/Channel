@@ -190,9 +190,30 @@ export async function getCachedArchivePosts(
  * Advance the archive by one Telegram history page per request.
  * This keeps each Worker invocation bounded instead of parsing up to 20 pages at once.
  */
+type ArchiveAdvanceResult = { complete: boolean, count: number, pagesProcessed: number }
+
+let advanceInFlight: Promise<ArchiveAdvanceResult> | undefined
+
 export async function advanceArchiveCache(
   kv: ArchiveKV,
-): Promise<{ complete: boolean, count: number, pagesProcessed: number }> {
+): Promise<ArchiveAdvanceResult> {
+  if (advanceInFlight)
+    return advanceInFlight
+
+  const pending = advanceArchiveCacheOnce(kv)
+  advanceInFlight = pending
+  try {
+    return await pending
+  }
+  finally {
+    if (advanceInFlight === pending)
+      advanceInFlight = undefined
+  }
+}
+
+async function advanceArchiveCacheOnce(
+  kv: ArchiveKV,
+): Promise<ArchiveAdvanceResult> {
   const cached = await kv.get(CACHE_KEY, { type: 'json' })
   if (!isArchiveCache(cached))
     throw new Error('Archive cache has not been initialized')
