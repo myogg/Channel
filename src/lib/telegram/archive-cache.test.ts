@@ -180,7 +180,7 @@ describe('archive cache', () => {
     expect(result.complete).toBe(true)
     expect(result.count).toBe(1)
     expect(read()).toMatchObject({
-      posts: initial.build.posts,
+      posts: initial.posts,
       updatedAt: expect.any(Number),
     })
     expect(read()).not.toHaveProperty('build')
