@@ -6,17 +6,6 @@ declare namespace App {
     SITE_URL: string
     RSS_URL: string
     RSS_PREFIX: string
-    runtime?: {
-      env: {
-        CHANNEL_ARCHIVE?: {
-          get(key: string, options?: { type: 'json' }): Promise<unknown>
-          put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
-        }
-      }
-      ctx?: {
-        waitUntil(promise: Promise<unknown>): void
-      }
-    }
   }
 }
 
