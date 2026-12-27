@@ -87,8 +87,9 @@ function truncate(text: string, max = 20): string {
             headers: { 'content-type': 'application/json' },
           })
 
-          if (!response.ok)
+          if (!response.ok) {
             throw new Error(`Archive cache request failed: ${response.status}`)
+          }
 
           const result = (await response.json()) as { complete: boolean }
           if (result.complete) {
@@ -100,8 +101,7 @@ function truncate(text: string, max = 20): string {
         }
 
         status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
-      }
-      catch (error) {
+      } catch (error) {
         console.error('[archive-cache] Background build failed:', error)
         status.textContent = '历史归档暂时无法继续整理，稍后刷新页面即可重试。'
       }
