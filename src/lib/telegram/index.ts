@@ -10,6 +10,19 @@ export interface ChannelArchivePost {
   datetime: string
 }
 
+export interface ChannelArchiveMetadata {
+  title: string
+  description: string
+  descriptionHTML: string | null
+  avatar: string | undefined
+}
+
+export interface ChannelArchivePage {
+  posts: ChannelArchivePost[]
+  nextCursor: string
+  channel: ChannelArchiveMetadata
+}
+
 export function isRenderablePost(post: Post | null | undefined): post is Post {
   return Boolean(post?.id && post.type === 'text' && post.content)
 }
@@ -52,11 +65,9 @@ function getArchiveTitle(text: string): string {
     .filter(index => index >= 0)
   return stopIndexes.length ? text.slice(0, Math.min(...stopIndexes)) : text
 }
-export async function getChannelArchivePage(before = ''): Promise<{
-  posts: ChannelArchivePost[]
-  nextCursor: string
-}> {
-  const { $ } = await loadChannelDocument({ before })
+
+export async function getChannelArchivePage(before = ''): Promise<ChannelArchivePage> {
+  const { $, telegramHost, staticProxy } = await loadChannelDocument({ before })
   const postNodes = $('.tgme_channel_history .tgme_widget_message_wrap').toArray()
   // Keep the oldest raw Telegram message ID as the cursor even when that
   // message is filtered from the renderable archive (for example, a service-only page).
@@ -109,9 +120,19 @@ export async function getChannelArchivePage(before = ''): Promise<{
     .filter((post): post is ChannelArchivePost => post !== null)
     .reverse()
 
+  const avatar = $('.tgme_page_photo_image img').attr('src')
+  const description = $('.tgme_channel_info_description')
+  const channel: ChannelArchiveMetadata = {
+    title: $('.tgme_channel_info_header_title').text(),
+    description: description.text(),
+    descriptionHTML: (await modifyHTMLContent($, description, { telegramHost, staticProxy })).html(),
+    avatar: avatar ? normalizeUrlAttribute(avatar) : avatar,
+  }
+
   return {
     posts,
     nextCursor: rawOldestId,
+    channel,
   }
 }
 
