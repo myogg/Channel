@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro'
 import { getChannelInfo, getAllChannelPosts } from '../lib/telegram'
 import type { Post } from '../types'
 
+// Deployment trigger test; no runtime behavior change.
 const { SITE_URL } = Astro.locals
 const channel = await getChannelInfo()
 const posts = await getAllChannelPosts()
