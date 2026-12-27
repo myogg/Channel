@@ -47,6 +47,11 @@ export async function getChannelInfo(params: GetChannelInfoParams = {}): Promise
  * Read only the small fields used by the archive page.
  * Avoid full post rendering, syntax highlighting, stickers, and Telegraph expansion.
  */
+function getArchiveTitle(text: string): string {
+  const stopIndexes = [text.indexOf('。'), text.indexOf(String.fromCharCode(10)), text.indexOf('http')]
+    .filter(index => index >= 0)
+  return stopIndexes.length ? text.slice(0, Math.min(...stopIndexes)) : text
+}
 export async function getChannelArchivePage(before = ''): Promise<{
   posts: ChannelArchivePost[]
   nextCursor: string
