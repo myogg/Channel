@@ -137,12 +137,12 @@ const syncInFlight = new WeakMap<ArchiveKV, Promise<ArchiveSyncResult>>()
  * - If a historical backfill is already in progress, advance it by one page.
  * - Never discard previously cached posts and write the KV key only once per run.
  */
-export async function syncArchiveCache(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Promise<ArchiveSyncResult> {
+export async function syncArchiveCache(kv: ArchiveKV, runtimeEnv?: RuntimeEnv, cacheKeySuffix?: string): Promise<ArchiveSyncResult> {
   const existing = syncInFlight.get(kv)
   if (existing)
     return existing
 
-  const pending = syncArchiveCacheOnce(kv, runtimeEnv)
+  const pending = syncArchiveCacheOnce(kv, runtimeEnv, cacheKeySuffix)
   syncInFlight.set(kv, pending)
   try {
     return await pending
@@ -153,10 +153,10 @@ export async function syncArchiveCache(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): 
   }
 }
 
-async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Promise<ArchiveSyncResult> {
+async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv, cacheKeySuffix?: string): Promise<ArchiveSyncResult> {
   const [rawCache, latestPage] = await Promise.all([
     kv.get(CACHE_KEY, { type: 'json' }),
-    runtimeEnv ? getChannelArchivePage('', runtimeEnv) : getChannelArchivePage(),
+    runtimeEnv || cacheKeySuffix ? getChannelArchivePage('', runtimeEnv, cacheKeySuffix) : getChannelArchivePage(),
   ])
 
   const latestChannel = latestPage.channel
