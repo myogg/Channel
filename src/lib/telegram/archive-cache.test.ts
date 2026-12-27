@@ -93,9 +93,21 @@ describe('archive KV cache', () => {
     expect(getChannelArchivePage).toHaveBeenCalledOnce()
     expect(getChannelArchivePage).toHaveBeenCalledWith()
     expect(result).toMatchObject({ count: 4, historicalPageProcessed: false })
-    expect(read().posts.map((item: ChannelArchivePost) => item.id)).toEqual(['110', '100', '90', '80'])
+    expect((read() as { posts: ChannelArchivePost[] }).posts.map(item => item.id)).toEqual(['110', '100', '90', '80'])
     expect(put).toHaveBeenCalledOnce()
     expect(put).toHaveBeenCalledWith(CACHE_KEY, expect.any(String))
+  })
+
+  it('starts a historical backfill even when the newest page has no renderable posts', async () => {
+    const { kv, read } = createKV()
+    getChannelArchivePage.mockResolvedValueOnce(page([], '100'))
+
+    await syncArchiveCache(kv)
+
+    expect(read()).toMatchObject({
+      posts: [],
+      build: { posts: [], nextCursor: '100', pagesProcessed: 1 },
+    })
   })
 
   it('starts the initial backfill using the raw Telegram cursor', async () => {
