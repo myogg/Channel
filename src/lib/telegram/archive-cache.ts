@@ -68,7 +68,7 @@ function isArchiveCache(value: unknown): value is ArchiveCache {
 
 function createBuild(page: ChannelArchivePage): ArchiveBuild | undefined {
   const nextCursor = page.nextCursor
-  if (!nextCursor || Number(nextCursor) <= 1 || page.posts.length === 0)
+  if (!nextCursor || Number(nextCursor) <= 1)
     return undefined
 
   return {
@@ -172,7 +172,7 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
   }
 
   const cached = rawCache
-  const latestPosts = mergeArchivePosts(cached.posts, latestPage.posts)
+  const latestPosts = mergeArchivePosts(latestPage.posts, cached.posts)
 
   if (!cached.build) {
     await saveCache(kv, {
@@ -191,7 +191,7 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
   const historicalPage = runtimeEnv
     ? await getChannelArchivePage(cached.build.nextCursor, runtimeEnv)
     : await getChannelArchivePage(cached.build.nextCursor)
-  const buildPosts = mergeArchivePosts(cached.build.posts, latestPage.posts, historicalPage.posts)
+  const buildPosts = mergeArchivePosts(latestPage.posts, cached.build.posts, historicalPage.posts)
   const pagesProcessed = cached.build.pagesProcessed + 1
   const nextCursor = historicalPage.nextCursor
   const complete = !nextCursor
@@ -203,13 +203,13 @@ async function syncArchiveCacheOnce(kv: ArchiveKV, runtimeEnv?: RuntimeEnv): Pro
     ? {
         version: CACHE_VERSION,
         updatedAt: Date.now(),
-        posts: mergeArchivePosts(cached.posts, buildPosts),
+        posts: mergeArchivePosts(buildPosts, cached.posts),
         channel: latestChannel,
       }
     : {
         ...cached,
         updatedAt: Date.now(),
-        posts: mergeArchivePosts(cached.posts, buildPosts),
+        posts: mergeArchivePosts(buildPosts, cached.posts),
         channel: latestChannel,
         build: {
           posts: buildPosts,
