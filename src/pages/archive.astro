@@ -41,11 +41,13 @@ function truncate(text: string, max = 20): string {
 <BaseLayout channel={channel} seo={pageSeo} pageType="page">
   <section class="archive" aria-labelledby="archive-title">
     <h1 id="archive-title">Archive</h1>
-    {archive.building && archive.cacheAvailable && (
-      <p class="archive-cache-status" data-archive-cache-status aria-live="polite">
-        正在分批整理历史归档，完成后页面会自动更新…
-      </p>
-    )}
+    {
+      archive.building && archive.cacheAvailable && (
+        <p class="archive-cache-status" data-archive-cache-status aria-live="polite">
+          正在分批整理历史归档，完成后页面会自动更新…
+        </p>
+      )
+    }
 
     <div class="archive-timeline">
       {
@@ -74,7 +76,9 @@ function truncate(text: string, max = 20): string {
 </BaseLayout>
 
 <script>
-  const status = document.querySelector<HTMLElement>('[data-archive-cache-status]')
+  const status = document.querySelector<HTMLElement>(
+    '[data-archive-cache-status]',
+  )
 
   if (status) {
     const continueArchiveBuild = async () => {
@@ -88,13 +92,13 @@ function truncate(text: string, max = 20): string {
           if (!response.ok)
             throw new Error(`Archive cache request failed: ${response.status}`)
 
-          const result = await response.json() as { complete: boolean }
+          const result = (await response.json()) as { complete: boolean }
           if (result.complete) {
             window.location.reload()
             return
           }
 
-          await new Promise(resolve => setTimeout(resolve, 250))
+          await new Promise((resolve) => setTimeout(resolve, 250))
         }
 
         status.textContent = '历史归档还在整理中，稍后刷新页面即可继续。'
