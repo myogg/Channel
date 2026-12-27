@@ -11,18 +11,13 @@ interface ArchiveCache {
   posts: Post[]
 }
 
-interface ArchiveKV {
+export interface ArchiveKV {
   get(key: string, options?: { type: 'json' }): Promise<unknown>
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
 }
 
-interface ArchiveRuntime {
-  env?: {
-    CHANNEL_ARCHIVE?: ArchiveKV
-  }
-  ctx?: {
-    waitUntil(promise: Promise<unknown>): void
-  }
+interface ArchiveExecutionContext {
+  waitUntil(promise: Promise<unknown>): void
 }
 
 function isArchiveCache(value: unknown): value is ArchiveCache {
@@ -55,8 +50,10 @@ async function refreshArchiveCache(kv: ArchiveKV): Promise<Post[]> {
   return posts
 }
 
-export async function getCachedArchivePosts(runtime?: ArchiveRuntime): Promise<Post[]> {
-  const kv = runtime?.env?.CHANNEL_ARCHIVE
+export async function getCachedArchivePosts(
+  kv?: ArchiveKV,
+  ctx?: ArchiveExecutionContext,
+): Promise<Post[]> {
   if (!kv)
     return getAllChannelPosts()
 
@@ -74,11 +71,11 @@ export async function getCachedArchivePosts(runtime?: ArchiveRuntime): Promise<P
     if (isFresh)
       return cached.posts
 
-    if (runtime?.ctx?.waitUntil) {
+    if (ctx?.waitUntil) {
       const refresh = refreshArchiveCache(kv).catch((error) => {
         console.error('[archive-cache] Background refresh failed:', error)
       })
-      runtime.ctx.waitUntil(refresh)
+      ctx.waitUntil(refresh)
       return cached.posts
     }
 
