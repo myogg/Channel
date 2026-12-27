@@ -1,6 +1,6 @@
+import type { RuntimeEnv } from '../env'
 import type { ChannelArchiveMetadata, ChannelArchivePage, ChannelArchivePost } from './index'
 import { getChannelArchivePage } from './index'
-import type { RuntimeEnv } from '../env'
 
 const CACHE_KEY = 'archive:posts:v1'
 const CACHE_VERSION = 2
